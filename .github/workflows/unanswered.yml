@@ -1,0 +1,37 @@
+name: sendpulse-unanswered
+# Клієнти SendPulse (Telegram/Viber) без відповіді → сповіщення в Bitrix. План: toronto-package/plans/2026-12-03-sendpulse-openlines.md
+on:
+  schedule:
+    - cron: "*/15 6-17 * * *"   # UTC; скрипт сам перевіряє робочі години 9:00–19:00 Київ
+  workflow_dispatch:
+concurrency: { group: unanswered, cancel-in-progress: false }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: restore state
+        uses: actions/cache/restore@v4
+        with:
+          path: logs/unanswered_state.json
+          key: unanswered-state-${{ github.run_id }}
+          restore-keys: unanswered-state-
+      - name: check
+        env:
+          SENDPULSE_CLIENT_ID: ${{ secrets.SENDPULSE_CLIENT_ID }}
+          SENDPULSE_CLIENT_SECRET: ${{ secrets.SENDPULSE_CLIENT_SECRET }}
+          BX24_NOTIFY_WEBHOOK: ${{ secrets.BX24_NOTIFY_WEBHOOK }}
+          BX24_NOTIFY_USER_ID: "1"
+          UNANSWERED_THRESHOLD_MIN: "120"
+          WORK_START_HOUR: "9"
+          WORK_END_HOUR: "19"
+        run: node sendpulse_unanswered.js
+      - name: save state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: logs/unanswered_state.json
+          key: unanswered-state-${{ github.run_id }}
