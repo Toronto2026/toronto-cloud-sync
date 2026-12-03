@@ -22,6 +22,11 @@ jobs:
             echo "GITHUB_TOKEN=${{ secrets.GIST_TOKEN }}"
             echo "GIST_ID=${{ secrets.GIST_ID }}"
             echo "FB_PAGE_TOKEN=${{ secrets.FB_PAGE_TOKEN }}"
+            # сезон голосування (НЕ секрет) — міняти тут на початку нового конкурсу
+            echo "DATE_FROM=2026-11-15"
+            echo "DATE_TO=2026-12-31"
+            echo "VOTING_NAME=Приз глядацьких симпатій – Осінь 2026"
+            echo "VOTING_DEADLINE=2026-12-31"
           } > .env
       - name: sync
         env: { TZ: Europe/Kyiv }
