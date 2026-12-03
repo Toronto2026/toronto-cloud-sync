@@ -1,0 +1,46 @@
+name: comments-filter
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+    - cron: "0 9 1 * *"      # 1-го числа: порожній коміт, щоб GitHub не вимкнув розклад через 60 днів без активності
+  workflow_dispatch:
+concurrency: { group: comments, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  filter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: restore state
+        uses: actions/cache/restore@v4
+        with:
+          path: logs/comments_state.json
+          key: comments-state-${{ github.run_id }}
+          restore-keys: comments-state-
+      - name: .env + seed
+        env:
+          SEED: ${{ secrets.COMMENTS_STATE_SEED_B64 }}
+        run: |
+          mkdir -p logs
+          {
+            echo "FB_PAGE_TOKEN=${{ secrets.FB_PAGE_TOKEN }}"
+            echo "BX24_NOTIFY_WEBHOOK=${{ secrets.BX24_NOTIFY_WEBHOOK }}"
+            echo "BX24_NOTIFY_USER_ID=1"
+          } > .env
+          if [ ! -f logs/comments_state.json ] && [ -n "$SEED" ]; then echo "$SEED" | base64 -d > logs/comments_state.json; echo "state: seed"; fi
+      - name: filter
+        run: node comments_filter.js
+      - name: save state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: logs/comments_state.json
+          key: comments-state-${{ github.run_id }}
+      - name: keepalive
+        if: github.event.schedule == '0 9 1 * *'
+        run: |
+          git config user.name "keepalive"; git config user.email "actions@users.noreply.github.com"
+          git commit --allow-empty -m "keepalive $(date +%F)" && git push

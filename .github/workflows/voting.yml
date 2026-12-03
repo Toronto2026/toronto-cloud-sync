@@ -1,0 +1,31 @@
+name: voting-sync
+on:
+  schedule:
+    - cron: "7 * * * *"      # щогодини (GitHub може запускати із затримкою 5–20 хв)
+  workflow_dispatch:
+concurrency: { group: voting, cancel-in-progress: false }
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: .env
+        run: |
+          mkdir -p logs
+          {
+            echo "PUBLER_API_KEY=${{ secrets.PUBLER_API_KEY }}"
+            echo "PUBLER_WORKSPACE_ID=${{ secrets.PUBLER_WORKSPACE_ID }}"
+            echo "PUBLER_FB_ACCOUNT_ID=${{ secrets.PUBLER_FB_ACCOUNT_ID }}"
+            echo "GITHUB_TOKEN=${{ secrets.GIST_TOKEN }}"
+            echo "GIST_ID=${{ secrets.GIST_ID }}"
+            echo "FB_PAGE_TOKEN=${{ secrets.FB_PAGE_TOKEN }}"
+          } > .env
+      - name: sync
+        env: { TZ: Europe/Kyiv }
+        run: |
+          set -o pipefail
+          node voting_sync.js > logs/out.txt 2>&1 || { tail -n 30 logs/out.txt | grep -v "thumb=" ; exit 1; }
+          grep -E "Gist оновлено|Готово|❌|ПОМИЛКА" logs/out.txt | tail -n 5
